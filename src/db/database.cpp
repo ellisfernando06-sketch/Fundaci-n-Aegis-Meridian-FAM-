@@ -222,6 +222,22 @@ bool Database::init() {
     }
 
     const char* schema = R"SQL(
+        CREATE TABLE IF NOT EXISTS perfiles (
+            user_id TEXT PRIMARY KEY,
+            nombre TEXT,
+            roblox_id TEXT,
+            verificado INTEGER NOT NULL DEFAULT 0,
+            creado_en TEXT
+        );
+
+        CREATE TABLE IF NOT EXISTS tickets (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id TEXT,
+            canal_id TEXT,
+            estado TEXT NOT NULL DEFAULT 'abierto',
+            creado_en TEXT
+        );
+
         CREATE TABLE IF NOT EXISTS schema_migrations (
             version INTEGER PRIMARY KEY,
             description TEXT NOT NULL,
