@@ -89,10 +89,49 @@ int main() {
             Roblox::mostrar_formulario_verificacion(event);
         }
         else if (name == "perfil") {
-            dpp::embed embed = UI::crear_embed_base("Tu perfil", "Sistema de perfiles de la Fundación.");
-            embed.add_field("Usuario", event.command.usr.username);
-            embed.set_thumbnail(event.command.usr.get_avatar_url());
-            event.reply(dpp::message(event.command.channel_id, embed).set_flags(dpp::m_ephemeral));
+            // Detectar subcomando
+            auto sub = event.command.get_command_interaction().options;
+            if (!sub.empty() && sub[0].name == "crear") {
+                // Abrir formulario de creación
+                dpp::interaction_modal_response modal("perfil_modal", "Crear perfil");
+
+                modal.add_component(
+                    dpp::component()
+                        .set_label("Nombre completo")
+                        .set_id("nombre")
+                        .set_type(dpp::cot_text)
+                        .set_min_length(3)
+                        .set_max_length(100)
+                        .set_required(true)
+                        .set_placeholder("Nombre y apellidos")
+                );
+
+                modal.add_row();
+                modal.add_component(
+                    dpp::component()
+                        .set_label("Rango o posición")
+                        .set_id("rango")
+                        .set_type(dpp::cot_text)
+                        .set_min_length(2)
+                        .set_max_length(50)
+                        .set_required(true)
+                        .set_placeholder("Ej: Investigador, Recluta, Supervisor")
+                );
+
+                event.dialog(modal);
+            } else {
+                // Ver perfil
+                std::string descripcion =
+                    "Ficha de miembro de la Fundación Aegis-Meridian.\n\n"
+                    "Usa `/perfil crear` para registrar o actualizar tus datos.";
+
+                dpp::embed embed = UI::crear_embed_base("Perfil de miembro", descripcion);
+                embed.add_field("Usuario", event.command.usr.username, true);
+                embed.add_field("ID", std::to_string(event.command.usr.id), true);
+                embed.set_thumbnail(event.command.usr.get_avatar_url());
+
+                event.reply(dpp::message(event.command.channel_id, embed).set_flags(dpp::m_ephemeral));
+            }
         }
     });
 
@@ -102,6 +141,25 @@ int main() {
         }
         else if (event.custom_id == "roblox_modal") {
             Roblox::procesar_verificacion(event, db);
+        }
+        else if (event.custom_id == "perfil_modal") {
+            std::string nombre = std::get<std::string>(event.components[0].components[0].value);
+            std::string rango = std::get<std::string>(event.components[1].components[0].value);
+
+            std::string sql = "INSERT OR REPLACE INTO perfiles (user_id, nombre) VALUES ('"
+                              + std::to_string(event.command.usr.id) + "', '" + nombre + "');";
+            db.execute(sql);
+
+            std::string descripcion =
+                "Tu ficha ha sido registrada correctamente.\n\n"
+                "Los datos quedan almacenados en el sistema de la Fundación.";
+
+            dpp::embed embed = UI::embed_exito("Perfil creado", descripcion);
+            embed.add_field("Nombre", nombre, true);
+            embed.add_field("Rango", rango, true);
+            embed.set_thumbnail(event.command.usr.get_avatar_url());
+
+            event.reply(dpp::message(event.command.channel_id, embed).set_flags(dpp::m_ephemeral));
         }
     });
 
