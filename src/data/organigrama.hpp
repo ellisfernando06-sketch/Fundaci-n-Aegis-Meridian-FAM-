@@ -62,7 +62,8 @@ inline const std::vector<std::string> comandos_publicos = {
     "firma",
     "radio",
     "turno",
-    "registro"
+    "registro",
+    "roblox"
 };
 
 /*
