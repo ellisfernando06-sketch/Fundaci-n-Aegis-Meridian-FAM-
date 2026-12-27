@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <functional>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -25,14 +26,15 @@ inline bool coincide(const std::string& a, const std::string& b) {
     return !a.empty() && normalizar(a) == normalizar(b);
 }
 
-/* Vincula automáticamente los roles de Discord que coincidan exactamente
- * con las claves o nombres oficiales del catálogo institucional. */
+/* Vincula automáticamente roles que coincidan exactamente con claves
+ * o nombres oficiales. No modifica ni elimina roles del servidor. */
 inline void sincronizarMapaRoles(
     dpp::cluster& bot,
     dpp::snowflake guildId,
-    Database& db
+    Database& db,
+    std::function<void()> alTerminar = {}
 ) {
-    bot.roles_get(guildId, [&db](const dpp::confirmation_callback_t& callback) {
+    bot.roles_get(guildId, [&db, alTerminar](const dpp::confirmation_callback_t& callback) {
         if (callback.is_error()) {
             std::cerr << "[AUTH] No se pudieron leer los roles del servidor."
                       << std::endl;
@@ -47,38 +49,34 @@ inline void sincronizarMapaRoles(
             const std::string id = std::to_string(roleId);
 
             for (const auto& cargo : Organigrama::cargos) {
-                if (coincide(role.name, cargo.key) ||
-                    coincide(role.name, cargo.nombre)) {
+                if (coincide(role.name, cargo.key) || coincide(role.name, cargo.nombre)) {
                     if (db.execute(
                         "INSERT INTO roles_map(role_key, discord_role_id) VALUES(?, ?) "
                         "ON CONFLICT(role_key) DO UPDATE SET "
                         "discord_role_id = excluded.discord_role_id, "
                         "updated_at = CURRENT_TIMESTAMP",
                         {cargo.key, id}
-                    )) {
-                        ++vinculados;
-                    }
+                    )) ++vinculados;
                 }
             }
 
             for (const auto& llave : Organigrama::llaves) {
-                if (coincide(role.name, llave.key) ||
-                    coincide(role.name, llave.nombre)) {
+                if (coincide(role.name, llave.key) || coincide(role.name, llave.nombre)) {
                     if (db.execute(
                         "INSERT INTO roles_map(role_key, discord_role_id) VALUES(?, ?) "
                         "ON CONFLICT(role_key) DO UPDATE SET "
                         "discord_role_id = excluded.discord_role_id, "
                         "updated_at = CURRENT_TIMESTAMP",
                         {llave.key, id}
-                    )) {
-                        ++vinculados;
-                    }
+                    )) ++vinculados;
                 }
             }
         }
 
         std::cout << "[AUTH] Roles institucionales vinculados: "
                   << vinculados << std::endl;
+
+        if (alTerminar) alTerminar();
     });
 }
 
@@ -112,7 +110,6 @@ inline bool miembroTieneLlave(
         if (!consultado) return false;
         if (autorizado) return true;
     }
-
     return false;
 }
 
@@ -134,7 +131,7 @@ inline bool verificar(
         }
     }
 
-    // Denegar por defecto si no existe una llave que autorice el comando.
+    // Todo comando no público y no asignado a una llave se deniega.
     return false;
 }
 
@@ -149,17 +146,18 @@ inline void registrarDenegacion(
     );
 }
 
-/* Los comandos privados se ocultan a @everyone y se habilitan solo
- * para los roles institucionales vinculados en roles_map. Discord admite
- * hasta 10 excepciones por comando; se reserva una para @everyone. */
+/* Oculta el comando a @everyone y lo habilita para los roles vinculados.
+ * Discord permite hasta 10 excepciones por comando. */
 inline void configurarPermisosDiscord(
     dpp::cluster& bot,
     dpp::snowflake guildId,
     dpp::slashcommand comando,
     Database& db
 ) {
-    std::vector<dpp::command_permission> permisos;
-    permisos.emplace_back(guildId, dpp::cpt_role, false);
+    comando.disable_default_permissions();
+    comando.add_permission(dpp::command_permission(guildId, dpp::cpt_role, false));
+
+    std::vector<dpp::snowflake> agregados;
 
     for (const auto& llave : Organigrama::llaves) {
         if (!Organigrama::llave_autoriza_comando(llave.key, comando.name)) continue;
@@ -168,7 +166,8 @@ inline void configurarPermisosDiscord(
         keys.push_back(llave.key);
 
         for (const auto& key : keys) {
-            bool agregado = false;
+            if (agregados.size() >= 9) break;
+
             const bool ok = db.query(
                 "SELECT discord_role_id FROM roles_map WHERE role_key = ?",
                 {key},
@@ -176,40 +175,45 @@ inline void configurarPermisosDiscord(
                     const auto* raw = reinterpret_cast<const char*>(
                         sqlite3_column_text(row, 0)
                     );
-                    if (!raw || permisos.size() >= 10) return;
+                    if (!raw) return;
 
-                    const dpp::snowflake id = std::stoull(raw);
-                    const auto existente = std::find_if(
-                        permisos.begin(), permisos.end(),
-                        [id](const dpp::command_permission& p) { return p.id == id; }
-                    );
-                    if (existente == permisos.end()) {
-                        permisos.emplace_back(id, dpp::cpt_role, true);
+                    try {
+                        const dpp::snowflake roleId = std::stoull(raw);
+                        if (std::find(agregados.begin(), agregados.end(), roleId)
+                            == agregados.end()) {
+                            agregados.push_back(roleId);
+                            comando.add_permission(
+                                dpp::command_permission(roleId, dpp::cpt_role, true)
+                            );
+                        }
+                    } catch (...) {
+                        std::cerr << "[AUTH] ID de rol no válido en roles_map."
+                                  << std::endl;
                     }
-                    agregado = true;
                 }
             );
+
             if (!ok) {
-                std::cerr << "[AUTH] No se pudo consultar el mapa de roles."
-                          << std::endl;
+                std::cerr << "[AUTH] Error consultando roles para /"
+                          << comando.name << std::endl;
                 return;
             }
-            (void)agregado;
         }
     }
 
-    comando.permissions = permisos;
     bot.guild_command_edit_permissions(
         comando,
         guildId,
-        [nombre = comando.name](const dpp::confirmation_callback_t& callback) {
+        [nombre = comando.name, cantidad = agregados.size()]
+        (const dpp::confirmation_callback_t& callback) {
             if (callback.is_error()) {
                 std::cerr << "[AUTH] No se pudieron actualizar permisos de /"
                           << nombre << std::endl;
                 return;
             }
-            std::cout << "[AUTH] Visibilidad restringida configurada para /"
-                      << nombre << std::endl;
+            std::cout << "[AUTH] Visibilidad de /" << nombre
+                      << " configurada. Roles autorizados: "
+                      << cantidad << std::endl;
         }
     );
 }
