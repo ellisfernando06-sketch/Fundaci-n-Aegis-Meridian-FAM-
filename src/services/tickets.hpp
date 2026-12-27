@@ -19,7 +19,7 @@ namespace Tickets {
 
         bot.channel_create(canal, [&bot, user_id, username, &event](const dpp::confirmation_callback_t& cb) {
             if (cb.is_error()) {
-                event.reply(UI::embed_error("Error al crear ticket", "No se pudo crear el canal. Intenta de nuevo más tarde."));
+                event.reply(UI::embed_error("Error al crear ticket", "No se pudo crear el canal.\nIntenta de nuevo más tarde."));
                 return;
             }
 
@@ -38,12 +38,16 @@ namespace Tickets {
                 true
             );
 
-            dpp::embed embed = UI::crear_embed_base(
-                "Ticket abierto",
-                "Gracias por contactar con la Fundación Aegis-Meridian.\nUn miembro del personal atenderá tu solicitud lo antes posible."
-            );
+            // Embed principal del ticket
+            std::string descripcion =
+                "Gracias por contactar con la Fundación Aegis-Meridian.\n\n"
+                "Un miembro del personal atenderá tu solicitud lo antes posible.\n"
+                "Por favor, describe tu caso con claridad.";
+
+            dpp::embed embed = UI::crear_embed_base("Ticket abierto", descripcion);
             embed.add_field("Usuario", "<@" + std::to_string(user_id) + ">", true);
             embed.add_field("Estado", "Abierto", true);
+            embed.add_field("ID", std::to_string(canal_creado.id), false);
             embed.set_thumbnail(event.command.usr.get_avatar_url());
 
             dpp::message msg(canal_creado.id, embed);
@@ -53,16 +57,18 @@ namespace Tickets {
                         .set_label("Cerrar ticket")
                         .set_type(dpp::cot_button)
                         .set_style(dpp::cos_danger)
+                        .set_emoji("🔒")
                         .set_id("cerrar_ticket_" + std::to_string(canal_creado.id)))
             );
 
             bot.message_create(msg);
 
+            // Respuesta al usuario
             dpp::embed reply_embed = UI::embed_exito(
                 "Ticket creado",
                 "Tu ticket ha sido abierto correctamente."
             );
-            reply_embed.add_field("Canal", "<#" + std::to_string(canal_creado.id) + ">");
+            reply_embed.add_field("Canal", "<#" + std::to_string(canal_creado.id) + ">", false);
 
             event.reply(dpp::message(event.command.channel_id, reply_embed).set_flags(dpp::m_ephemeral));
         });
