@@ -1,15 +1,17 @@
 // ============================================
 // Fundación Aegis-Meridian Bot
 // Escrito 100% en C++20 (D++ / DPP + SQLite)
-// No contiene Java ni JavaScript
 // ============================================
 
 #include <dpp/dpp.h>
 #include <iostream>
 #include <cstdlib>
 #include <string>
+#include <vector>
 
 #include "db/database.hpp"
+#include "data/organigrama.hpp"
+#include "services/autorizacion.hpp"
 #include "services/roles.hpp"
 #include "services/tickets.hpp"
 #include "services/roblox.hpp"
@@ -24,9 +26,9 @@ std::string get_env(const std::string& key, const std::string& def = "") {
 }
 
 int main() {
-    std::string token = get_env("DISCORD_TOKEN");
-    std::string guild_id_str = get_env("GUILD_ID");
-    std::string db_path = get_env("DATABASE_PATH", "./aegis.db");
+    const std::string token = get_env("DISCORD_TOKEN");
+    const std::string guild_id_str = get_env("GUILD_ID");
+    const std::string db_path = get_env("DATABASE_PATH", "./aegis.db");
 
     if (token.empty()) {
         std::cerr << "[AEGIS] Error: Falta DISCORD_TOKEN" << std::endl;
@@ -39,10 +41,13 @@ int main() {
         return 1;
     }
 
-    dpp::cluster bot(token, dpp::i_default_intents | dpp::i_guild_members | dpp::i_message_content);
+    dpp::cluster bot(
+        token,
+        dpp::i_default_intents | dpp::i_guild_members | dpp::i_message_content
+    );
     bot.on_log(dpp::utility::cout_logger());
 
-    bot.on_ready([&bot, &guild_id_str](const dpp::ready_t& event) {
+    bot.on_ready([&bot, &guild_id_str, &db](const dpp::ready_t& event) {
         std::cout << "[AEGIS] Listo como " << bot.me.username << std::endl;
 
         std::vector<dpp::slashcommand> comandos;
@@ -64,20 +69,69 @@ int main() {
         comandos.push_back(roblox);
 
         if (!guild_id_str.empty()) {
-            dpp::snowflake guild_id = std::stoull(guild_id_str);
-            for (auto& cmd : comandos) {
-                bot.guild_command_create(cmd, guild_id);
-            }
+            const dpp::snowflake guild_id = std::stoull(guild_id_str);
+
+            // Primero vincula los roles existentes; después registra comandos
+            // y aplica la visibilidad privada de los comandos institucionales.
+            Autorizacion::sincronizarMapaRoles(
+                bot,
+                guild_id,
+                db,
+                [&bot, &db, guild_id, comandos]() mutable {
+                    for (auto& cmd : comandos) {
+                        bot.guild_command_create(
+                            cmd,
+                            guild_id,
+                            [&bot, &db, guild_id]
+                            (const dpp::confirmation_callback_t& callback) {
+                                if (callback.is_error()) {
+                                    std::cerr << "[AEGIS] Error registrando comando."
+                                              << std::endl;
+                                    return;
+                                }
+
+                                const auto creado = std::get<dpp::slashcommand>(callback.value);
+                                if (!Organigrama::comando_publico(creado.name)) {
+                                    Autorizacion::configurarPermisosDiscord(
+                                        bot, guild_id, creado, db
+                                    );
+                                }
+                            }
+                        );
+                    }
+                }
+            );
         } else {
+            std::cerr << "[AUTH] GUILD_ID no está configurado. "
+                      << "Los comandos privados tendrán control interno, "
+                      << "pero no se podrá configurar su visibilidad por rol."
+                      << std::endl;
+
             for (auto& cmd : comandos) {
                 bot.global_command_create(cmd);
             }
         }
-        std::cout << "[AEGIS] Comandos registrados" << std::endl;
+
+        std::cout << "[AEGIS] Registro de comandos solicitado." << std::endl;
     });
 
     bot.on_slashcommand([&bot, &db](const dpp::slashcommand_t& event) {
-        std::string name = event.command.get_command_name();
+        const std::string name = event.command.get_command_name();
+
+        // Segunda barrera: nunca confiar únicamente en la visibilidad de Discord.
+        if (!Autorizacion::verificar(event, db, name)) {
+            Autorizacion::registrarDenegacion(
+                db,
+                std::to_string(event.command.usr.id),
+                name
+            );
+
+            event.reply(
+                dpp::message("No tienes una llave institucional autorizada para este comando.")
+                    .set_flags(dpp::m_ephemeral)
+            );
+            return;
+        }
 
         if (name == "tickets") {
             Tickets::crear_ticket(bot, db, event);
@@ -89,10 +143,16 @@ int main() {
             Roblox::mostrar_formulario_verificacion(event);
         }
         else if (name == "perfil") {
-            dpp::embed embed = UI::crear_embed_base("Tu perfil", "Sistema de perfiles de la Fundación.");
+            dpp::embed embed = UI::crear_embed_base(
+                "Tu perfil",
+                "Sistema de perfiles de la Fundación."
+            );
             embed.add_field("Usuario", event.command.usr.username);
             embed.set_thumbnail(event.command.usr.get_avatar_url());
-            event.reply(dpp::message(event.command.channel_id, embed).set_flags(dpp::m_ephemeral));
+            event.reply(
+                dpp::message(event.command.channel_id, embed)
+                    .set_flags(dpp::m_ephemeral)
+            );
         }
     });
 
@@ -110,7 +170,8 @@ int main() {
         if (!user) return;
 
         Roles::aplicar_cuarentena(bot, event.adding_guild.id, user->id);
-        std::cout << "[AEGIS] Nuevo miembro: " << user->username << " → Cuarentena aplicada" << std::endl;
+        std::cout << "[AEGIS] Nuevo miembro: " << user->username
+                  << " → Cuarentena aplicada" << std::endl;
     });
 
     std::cout << "[AEGIS] Iniciando bot..." << std::endl;
