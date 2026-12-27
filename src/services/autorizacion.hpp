@@ -45,7 +45,7 @@ inline void sincronizarMapaRoles(
         int vinculados = 0;
 
         for (const auto& [roleId, role] : roles) {
-            if (role.managed) continue;
+            if (role.is_managed()) continue;
             const std::string id = std::to_string(roleId);
 
             for (const auto& cargo : Organigrama::cargos) {
@@ -85,7 +85,7 @@ inline bool miembroTieneLlave(
     Database& db,
     const Organigrama::LlaveAcceso& llave
 ) {
-    for (const auto& roleId : miembro.roles) {
+    for (const auto& roleId : miembro.get_roles()) {
         const std::string discordRoleId = std::to_string(roleId);
         bool autorizado = false;
 
