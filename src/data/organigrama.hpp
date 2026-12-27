@@ -5,15 +5,6 @@
 
 namespace Organigrama {
 
-/*
- * Catálogo institucional FAM.
- *
- * Las llaves son niveles/grupos de acceso del BOT, no contraseñas ni códigos
- * que el usuario deba escribir. Cada llave se vincula a roles reales de
- * Discord. El acceso final se valida en el bot y, cuando está configurado,
- * también mediante permisos de comandos de Discord.
- */
-
 struct Cargo {
     std::string key;
     std::string nombre;
@@ -28,33 +19,38 @@ struct LlaveAcceso {
     std::vector<std::string> comandos;
 };
 
+/*
+ * Las llaves son grupos institucionales de autorización del bot.
+ * No son contraseñas ni códigos que los miembros deban introducir.
+ * Se conceden mediante roles de Discord y se validan al ejecutar cada comando.
+ *
+ * Clasificación:
+ * - Fundación: Fundador.
+ * - Alta Gerencia: coordinaciones y todas las gerencias institucionales.
+ * - Directiva: direcciones y administración.
+ * - Comando Superior: mando operativo superior.
+ * - Jefaturas y Supervisión: niveles funcionales de sus respectivas áreas.
+ */
+
 inline const std::vector<Cargo> cargos = {
     {"ST.FUNDADOR", "Fundador", "Fundación"},
     {"ST.CO_CALIDAD", "Coordinación de Calidad", "Alta Gerencia"},
     {"ST.CO_ESTRATEGIA", "Coordinación de Estrategia", "Alta Gerencia"},
     {"DIR.GENERAL", "Dirección General", "Directiva"},
-    {"ST.ADMIN_JEFE", "Administración Jefe", "Administración"},
+    {"ST.ADMIN_JEFE", "Administración Jefe", "Directiva"},
     {"SEG.COMANDANTE", "Comandancia de Seguridad", "Comando Superior"},
-    {"SI.GERENTE", "Gerencia de Seguridad Interna", "Gerencias"},
-    {"INV.DIRECTOR", "Dirección de Investigación", "Direcciones"},
+    {"SI.GERENTE", "Gerencia de Seguridad Interna", "Alta Gerencia"},
+    {"INT.GERENTE", "Gerencia de Inteligencia", "Alta Gerencia"},
+    {"INV.DIRECTOR", "Dirección de Investigación", "Directiva"},
     {"INV.JEFE", "Jefatura de Investigación", "Jefaturas"},
     {"SI.JEFE", "Jefatura de Seguridad Interna", "Jefaturas"},
-    {"INT.GERENTE", "Gerencia de Inteligencia", "Gerencias"},
-    {"SI.SUPERVISOR", "Supervisor de Seguridad Interna", "Supervisión"},
+    {"SI.SUPERVISOR", "Supervisor", "Supervisión"},
     {"SI.INTERROGATORIO", "Área de Interrogatorio", "Seguridad Interna"},
     {"SI.AGENTE_CAMPO", "Agente de Campo", "Seguridad Interna"},
     {"SI.AGENTE", "Agente", "Seguridad Interna"},
     {"SI.INGRESO", "Personal en Ingreso", "Seguridad Interna"}
 };
 
-/*
- * Los comandos públicos no requieren llave institucional.
- * Los comandos privilegiados aparecen únicamente en las llaves autorizadas.
- * Fundación conserva supervisión institucional completa.
- *
- * Los nombres corresponden al catálogo histórico de comandos. Al registrar
- * los comandos C++ se deberá mantener esta misma clave de autorización.
- */
 inline const std::vector<std::string> comandos_publicos = {
     "perfil",
     "ayuda",
@@ -69,6 +65,11 @@ inline const std::vector<std::string> comandos_publicos = {
     "registro"
 };
 
+/*
+ * Los comandos incluidos en cada llave son la unión de las atribuciones
+ * históricas correspondientes a los cargos que forman ese nivel.
+ * Fundación conserva el acceso institucional completo.
+ */
 inline const std::vector<LlaveAcceso> llaves = {
     {
         "FUNDACION",
@@ -86,58 +87,40 @@ inline const std::vector<LlaveAcceso> llaves = {
     {
         "ALTA_GERENCIA",
         "Alta Gerencia",
-        "Coordinación institucional, supervisión y gestión de áreas.",
-        {"ST.CO_CALIDAD", "ST.CO_ESTRATEGIA"},
+        "Reúne las coordinaciones y todas las gerencias institucionales.",
+        {
+            "ST.CO_CALIDAD",
+            "ST.CO_ESTRATEGIA",
+            "SI.GERENTE",
+            "INT.GERENTE"
+        },
         {
             "personal", "autorizacion", "area", "contrato", "contratos",
-            "alerta", "briefing", "si", "finanzas"
+            "incidente", "alerta", "mision", "briefing", "sancion",
+            "interna", "si", "finanzas", "zona"
         }
     },
     {
         "DIRECTIVA",
         "Directiva",
-        "Dirección general y coordinación administrativa y operativa.",
-        {"DIR.GENERAL"},
+        "Reúne Dirección General, las direcciones institucionales y Administración.",
         {
-            "personal", "autorizacion", "area", "contratos", "anomalia",
-            "incidente", "alerta", "mision", "briefing", "sancion",
-            "interna", "si", "finanzas"
+            "DIR.GENERAL",
+            "INV.DIRECTOR",
+            "ST.ADMIN_JEFE"
+        },
+        {
+            "personal", "autorizacion", "area", "contrato", "contratos",
+            "anomalia", "incidente", "alerta", "mision", "briefing",
+            "sancion", "interna", "si", "finanzas"
         }
-    },
-    {
-        "ADMINISTRACION",
-        "Administración",
-        "Gestión administrativa y expedientes del personal.",
-        {"ST.ADMIN_JEFE"},
-        {"personal", "area", "contratos", "sancion"}
     },
     {
         "COMANDO_SUPERIOR",
         "Comando Superior",
-        "Coordinación de operaciones y supervisión de seguridad.",
+        "Mando superior y coordinación de operaciones de seguridad.",
         {"SEG.COMANDANTE"},
         {"incidente", "alerta", "mision", "briefing", "zona", "radio", "turno"}
-    },
-    {
-        "GERENCIA_SI",
-        "Gerencia de Seguridad Interna",
-        "Gestión de Seguridad Interna y sus procedimientos.",
-        {"SI.GERENTE"},
-        {"incidente", "mision", "briefing", "sancion", "interna", "si", "zona"}
-    },
-    {
-        "DIRECCION_INVESTIGACION",
-        "Dirección de Investigación",
-        "Supervisión de anomalías e investigaciones.",
-        {"INV.DIRECTOR"},
-        {"anomalia"}
-    },
-    {
-        "GERENCIA_INTELIGENCIA",
-        "Gerencia de Inteligencia",
-        "Gestión de procedimientos de inteligencia interna.",
-        {"INT.GERENTE"},
-        {"interna"}
     },
     {
         "JEFATURAS",
@@ -147,9 +130,9 @@ inline const std::vector<LlaveAcceso> llaves = {
         {"incidente", "sancion", "interna", "si"}
     },
     {
-        "SUPERVISION_SI",
-        "Supervisión de Seguridad Interna",
-        "Supervisión de las funciones ordinarias de Seguridad Interna.",
+        "SUPERVISION",
+        "Supervisión",
+        "Supervisión funcional, sin limitar el nombre del nivel a un departamento.",
         {"SI.SUPERVISOR"},
         {"si"}
     }
