@@ -109,12 +109,8 @@ int main() {
         auto user = event.added.get_user();
         if (!user) return;
 
-<<<<<<< HEAD
         Roles::aplicar_cuarentena(bot, event.adding_guild.id, user->id);
         std::cout << "[AEGIS] Nuevo miembro: " << user->username << " → Cuarentena aplicada" << std::endl;
-=======
-            Roles::aplicar_cuarentena(bot, event.adding_guild.id, user->id);
->>>>>>> origin/main
     });
 
     std::cout << "[AEGIS] Iniciando bot..." << std::endl;
