@@ -105,11 +105,12 @@ int main() {
         }
     });
 
-    bot.on_guild_member_add([&bot](const dpp::guild_member_add_t& event) {
+       bot.on_guild_member_add([&bot](const dpp::guild_member_add_t& event) {
         auto user = event.added.get_user();
         if (!user) return;
 
-            Roles::aplicar_cuarentena(bot, event.adding_guild.id, user->id);
+        Roles::aplicar_cuarentena(bot, event.adding_guild.id, user->id);
+        std::cout << "[AEGIS] Nuevo miembro: " << user->username << " → Cuarentena aplicada" << std::endl;
     });
 
     std::cout << "[AEGIS] Iniciando bot..." << std::endl;
