@@ -17,7 +17,7 @@ namespace UI {
         embed.set_title(titulo)
              .set_color(COLOR_AEGIS)
              .set_footer(dpp::embed_footer()
-                 .set_text("Fundación Aegis-Meridian  ·  Custodes Veritatis")
+                 .set_text("Fundación Aegis-Meridian · Custodes Veritatis")
                  .set_icon("https://cdn.discordapp.com/embed/avatars/0.png"));
 
         if (!descripcion.empty()) {
@@ -36,15 +36,5 @@ namespace UI {
         auto embed = crear_embed_base(titulo, descripcion);
         embed.set_color(COLOR_ERROR);
         return embed;
-    }
-
-    inline dpp::embed embed_info(const std::string& titulo, const std::string& descripcion) {
-        auto embed = crear_embed_base(titulo, descripcion);
-        embed.set_color(COLOR_INFO);
-        return embed;
-    }
-
-    inline std::string separador() {
-        return "\n\n";
     }
 }
