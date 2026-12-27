@@ -19,9 +19,43 @@ bool Database::init() {
         CREATE TABLE IF NOT EXISTS perfiles (
             user_id TEXT PRIMARY KEY,
             nombre TEXT,
-            roblox_id TEXT,
-            verificado INTEGER DEFAULT 0,
+            alias TEXT,
+            edad TEXT,
+            fecha_nacimiento TEXT,
+            genero TEXT,
+            nacionalidad TEXT,
+            discord_user TEXT,
+            roblox_user TEXT,
+            expediente TEXT,
+            rango TEXT,
+            cargo TEXT,
+            departamento TEXT,
+            sede TEXT,
+            nivel_autorizacion INTEGER DEFAULT 0,
+            superior TEXT,
+            estado TEXT DEFAULT 'Activo',
+            fecha_ingreso TEXT,
+            historia TEXT,
+            habilidades TEXT,
+            equipo TEXT,
+            contacto_emergencia TEXT,
             creado_en TEXT
+        );
+
+        CREATE TABLE IF NOT EXISTS condecoraciones (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            nombre TEXT UNIQUE,
+            descripcion TEXT,
+            creado_en TEXT
+        );
+
+        CREATE TABLE IF NOT EXISTS perfil_condecoraciones (
+            user_id TEXT,
+            condecoracion_id INTEGER,
+            fecha TEXT,
+            motivo TEXT,
+            otorgada_por TEXT,
+            PRIMARY KEY (user_id, condecoracion_id)
         );
 
         CREATE TABLE IF NOT EXISTS tickets (
