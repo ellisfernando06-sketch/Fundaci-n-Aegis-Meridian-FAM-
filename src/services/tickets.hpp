@@ -30,13 +30,13 @@ namespace Tickets {
                     dpp::p_read_message_history |
                     dpp::p_attach_files;
 
-bot.channel_edit_permissions(
-    canal_creado.id,
-    user_id,
-    permisos,
-    0,
-    true
-);
+            bot.channel_edit_permissions(
+            canal_creado.id,
+            user_id,
+            permisos,
+            0,
+            true
+            );
 
             dpp::embed embed = UI::crear_embed_base(
                 "Ticket abierto",
