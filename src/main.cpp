@@ -105,7 +105,7 @@ int main() {
         }
     });
 
-    bot.on_guild_member_add([&bot](const dpp::guild_member_add_t& event) {
+       bot.on_guild_member_add([&bot](const dpp::guild_member_add_t& event) {
         auto user = event.added.get_user();
         if (!user) return;
 
