@@ -16,6 +16,8 @@
 #include "services/contratos.hpp"
 #include "services/canales.hpp"
 #include "services/bienvenida.hpp"
+#include "services/perfil.hpp"
+#include "services/condecoraciones.hpp"
 #include "utils/ui.hpp"
 
 std::string get_env(const std::string& key, const std::string& def = "") {
@@ -51,6 +53,10 @@ int main() {
         perfil.add_option(dpp::command_option(dpp::co_sub_command, "ver", "Ver tu perfil"));
         perfil.add_option(dpp::command_option(dpp::co_sub_command, "crear", "Crear tu perfil"));
         comandos.push_back(perfil);
+
+        dpp::slashcommand condecoracion("condecoracion", "Gestionar condecoraciones", bot.me.id);
+        condecoracion.add_option(dpp::command_option(dpp::co_sub_command, "crear", "Crear una nueva condecoración"));
+        comandos.push_back(condecoracion);
 
         dpp::slashcommand tickets("tickets", "Sistema de tickets", bot.me.id);
         tickets.add_option(dpp::command_option(dpp::co_sub_command, "crear", "Crear un ticket"));
@@ -90,43 +96,17 @@ int main() {
         }
         else if (name == "perfil") {
             auto sub = event.command.get_command_interaction().options;
-
             if (!sub.empty() && sub[0].name == "crear") {
-                // Abrir formulario directamente
-                dpp::interaction_modal_response modal("perfil_modal", "Crear perfil");
-
-                modal.add_component(
-                    dpp::component()
-                        .set_label("Nombre completo")
-                        .set_id("nombre")
-                        .set_type(dpp::cot_text)
-                        .set_min_length(3)
-                        .set_max_length(100)
-                        .set_required(true)
-                        .set_placeholder("Nombre y apellidos")
-                );
-
-                modal.add_row();
-                modal.add_component(
-                    dpp::component()
-                        .set_label("Rango o posición")
-                        .set_id("rango")
-                        .set_type(dpp::cot_text)
-                        .set_min_length(2)
-                        .set_max_length(50)
-                        .set_required(true)
-                        .set_placeholder("Ej: Investigador, Recluta, Supervisor")
-                );
-
-                event.dialog(modal);
+                Perfil::mostrar_formulario_crear(event);
             } else {
-                // Ver perfil
                 dpp::embed embed = UI::crear_embed_base("Tu perfil", "Sistema de perfiles de la Fundación.");
                 embed.add_field("Usuario", event.command.usr.username, false);
                 embed.set_thumbnail(event.command.usr.get_avatar_url());
-
                 event.reply(dpp::message(event.command.channel_id, embed).set_flags(dpp::m_ephemeral));
             }
+        }
+        else if (name == "condecoracion") {
+            Condecoraciones::mostrar_formulario_crear(event);
         }
     });
 
@@ -137,20 +117,11 @@ int main() {
         else if (event.custom_id == "roblox_modal") {
             Roblox::procesar_verificacion(event, db);
         }
-        else if (event.custom_id == "perfil_modal") {
-            std::string nombre = std::get<std::string>(event.components[0].components[0].value);
-            std::string rango = std::get<std::string>(event.components[1].components[0].value);
-
-            std::string sql = "INSERT OR REPLACE INTO perfiles (user_id, nombre) VALUES ('"
-                              + std::to_string(event.command.usr.id) + "', '" + nombre + "');";
-            db.execute(sql);
-
-            dpp::embed embed = UI::embed_exito("Perfil creado", "Tu ficha ha sido registrada correctamente.");
-            embed.add_field("Nombre", nombre, true);
-            embed.add_field("Rango", rango, true);
-            embed.set_thumbnail(event.command.usr.get_avatar_url());
-
-            event.reply(dpp::message(event.command.channel_id, embed).set_flags(dpp::m_ephemeral));
+        else if (event.custom_id == "perfil_crear_modal") {
+            Perfil::procesar_crear(event, db);
+        }
+        else if (event.custom_id == "condecoracion_crear_modal") {
+            Condecoraciones::procesar_crear(event, db);
         }
     });
 
