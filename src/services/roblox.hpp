@@ -17,7 +17,7 @@ namespace Roblox {
                 .set_min_length(3)
                 .set_max_length(20)
                 .set_required(true)
-                .set_placeholder("Tu nombre de usuario en Roblox")
+                .set_placeholder("Nombre de usuario exacto")
         );
 
         event.dialog(modal);
@@ -32,16 +32,18 @@ namespace Roblox {
         bool ok = db.execute(sql);
 
         if (ok) {
-            dpp::embed embed = UI::embed_exito(
-                "Verificación Roblox",
-                "Tu cuenta de Roblox ha sido registrada correctamente."
-            );
+            std::string descripcion =
+                "Tu cuenta de Roblox ha sido vinculada correctamente.\n\n"
+                "La verificación queda registrada en el sistema de la Fundación.";
+
+            dpp::embed embed = UI::embed_exito("Verificación completada", descripcion);
             embed.add_field("Usuario Roblox", usuario, true);
             embed.add_field("Estado", "Verificado", true);
             embed.set_thumbnail("https://www.roblox.com/Thumbs/Avatar.ashx?username=" + usuario + "&x=420&y=420");
+
             event.reply(dpp::message(event.command.channel_id, embed).set_flags(dpp::m_ephemeral));
         } else {
-            event.reply(UI::embed_error("Error", "No se pudo registrar la verificación."));
+            event.reply(UI::embed_error("Error de verificación", "No se pudo registrar la cuenta.\nIntenta de nuevo."));
         }
     }
 }
