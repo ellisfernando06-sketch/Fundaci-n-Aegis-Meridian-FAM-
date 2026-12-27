@@ -23,6 +23,12 @@ std::string get_env(const std::string& key, const std::string& def = "") {
     return val ? std::string(val) : def;
 }
 
+// Comprueba si el usuario tiene permisos de staff
+bool es_staff(const dpp::slashcommand_t& event) {
+    auto perms = event.command.member.get_permissions();
+    return (perms & dpp::p_manage_roles) || (perms & dpp::p_administrator);
+}
+
 int main() {
     std::string token = get_env("DISCORD_TOKEN");
     std::string guild_id_str = get_env("GUILD_ID");
@@ -47,9 +53,13 @@ int main() {
 
         std::vector<dpp::slashcommand> comandos;
 
-        dpp::slashcommand perfil("perfil", "Gestionar tu ficha de miembro", bot.me.id);
+        dpp::slashcommand perfil("perfil", "Gestionar fichas de miembro", bot.me.id);
         perfil.add_option(dpp::command_option(dpp::co_sub_command, "ver", "Ver tu perfil"));
-        perfil.add_option(dpp::command_option(dpp::co_sub_command, "crear", "Crear tu perfil"));
+
+        dpp::command_option crear_opt(dpp::co_sub_command, "crear", "Crear perfil de un miembro (solo staff)");
+        crear_opt.add_option(dpp::command_option(dpp::co_user, "usuario", "Miembro al que se le crea el perfil", true));
+        perfil.add_option(crear_opt);
+
         comandos.push_back(perfil);
 
         dpp::slashcommand tickets("tickets", "Sistema de tickets", bot.me.id);
@@ -89,11 +99,30 @@ int main() {
             Roblox::mostrar_formulario_verificacion(event);
         }
         else if (name == "perfil") {
-            // Detectar subcomando
             auto sub = event.command.get_command_interaction().options;
             if (!sub.empty() && sub[0].name == "crear") {
-                // Abrir formulario de creación
-                dpp::interaction_modal_response modal("perfil_modal", "Crear perfil");
+                // Solo staff puede crear perfiles
+                if (!es_staff(event)) {
+                    event.reply(UI::embed_error(
+                        "Acceso denegado",
+                        "Solo el personal del staff puede crear perfiles."
+                    ));
+                    return;
+                }
+
+                // Obtener el usuario objetivo
+                dpp::snowflake target_id = 0;
+                if (!sub[0].options.empty()) {
+                    target_id = std::get<dpp::snowflake>(sub[0].options[0].value);
+                }
+
+                if (target_id == 0) {
+                    event.reply(UI::embed_error("Error", "Debes especificar un usuario."));
+                    return;
+                }
+
+                // Guardar el ID del usuario objetivo en el custom_id del modal
+                dpp::interaction_modal_response modal("perfil_modal_" + std::to_string(target_id), "Crear perfil");
 
                 modal.add_component(
                     dpp::component()
@@ -120,10 +149,10 @@ int main() {
 
                 event.dialog(modal);
             } else {
-                // Ver perfil
+                // Ver perfil (cualquiera puede ver el suyo)
                 std::string descripcion =
                     "Ficha de miembro de la Fundación Aegis-Meridian.\n\n"
-                    "Usa `/perfil crear` para registrar o actualizar tus datos.";
+                    "Los perfiles son creados y gestionados por el personal del staff.";
 
                 dpp::embed embed = UI::crear_embed_base("Perfil de miembro", descripcion);
                 embed.add_field("Usuario", event.command.usr.username, true);
@@ -142,24 +171,28 @@ int main() {
         else if (event.custom_id == "roblox_modal") {
             Roblox::procesar_verificacion(event, db);
         }
-        else if (event.custom_id == "perfil_modal") {
+        else if (event.custom_id.rfind("perfil_modal_", 0) == 0) {
+            // Extraer el ID del usuario objetivo
+            std::string target_str = event.custom_id.substr(13);
+            dpp::snowflake target_id = std::stoull(target_str);
+
             std::string nombre = std::get<std::string>(event.components[0].components[0].value);
             std::string rango = std::get<std::string>(event.components[1].components[0].value);
 
             std::string sql = "INSERT OR REPLACE INTO perfiles (user_id, nombre) VALUES ('"
-                              + std::to_string(event.command.usr.id) + "', '" + nombre + "');";
+                              + std::to_string(target_id) + "', '" + nombre + "');";
             db.execute(sql);
 
             std::string descripcion =
-                "Tu ficha ha sido registrada correctamente.\n\n"
-                "Los datos quedan almacenados en el sistema de la Fundación.";
+                "La ficha ha sido creada correctamente.\n\n"
+                "Los datos quedan registrados en el sistema de la Fundación.";
 
             dpp::embed embed = UI::embed_exito("Perfil creado", descripcion);
+            embed.add_field("Miembro", "<@" + std::to_string(target_id) + ">", true);
             embed.add_field("Nombre", nombre, true);
             embed.add_field("Rango", rango, true);
-            embed.set_thumbnail(event.command.usr.get_avatar_url());
 
-            event.reply(dpp::message(event.command.channel_id, embed).set_flags(dpp::m_ephemeral));
+            event.reply(dpp::message(event.command.channel_id, embed));
         }
     });
 
