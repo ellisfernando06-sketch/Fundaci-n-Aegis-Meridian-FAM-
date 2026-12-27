@@ -23,7 +23,6 @@ std::string get_env(const std::string& key, const std::string& def = "") {
     return val ? std::string(val) : def;
 }
 
-// Comprueba si el usuario tiene permisos de staff
 bool es_staff(const dpp::slashcommand_t& event) {
     auto perms = event.command.member.get_permissions();
     return (perms & dpp::p_manage_roles) || (perms & dpp::p_administrator);
@@ -101,7 +100,6 @@ int main() {
         else if (name == "perfil") {
             auto sub = event.command.get_command_interaction().options;
             if (!sub.empty() && sub[0].name == "crear") {
-                // Solo staff puede crear perfiles
                 if (!es_staff(event)) {
                     event.reply(UI::embed_error(
                         "Acceso denegado",
@@ -110,7 +108,6 @@ int main() {
                     return;
                 }
 
-                // Obtener el usuario objetivo
                 dpp::snowflake target_id = 0;
                 if (!sub[0].options.empty()) {
                     target_id = std::get<dpp::snowflake>(sub[0].options[0].value);
@@ -121,7 +118,6 @@ int main() {
                     return;
                 }
 
-                // Guardar el ID del usuario objetivo en el custom_id del modal
                 dpp::interaction_modal_response modal("perfil_modal_" + std::to_string(target_id), "Crear perfil");
 
                 modal.add_component(
@@ -149,14 +145,9 @@ int main() {
 
                 event.dialog(modal);
             } else {
-                // Ver perfil (cualquiera puede ver el suyo)
-                std::string descripcion =
-                    "Ficha de miembro de la Fundación Aegis-Meridian.\n\n"
-                    "Los perfiles son creados y gestionados por el personal del staff.";
-
-                dpp::embed embed = UI::crear_embed_base("Perfil de miembro", descripcion);
-                embed.add_field("Usuario", event.command.usr.username, true);
-                embed.add_field("ID", std::to_string(event.command.usr.id), true);
+                // Estilo compacto como la captura
+                dpp::embed embed = UI::crear_embed_base("Tu perfil", "Sistema de perfiles de la Fundación.");
+                embed.add_field("Usuario", event.command.usr.username, false);
                 embed.set_thumbnail(event.command.usr.get_avatar_url());
 
                 event.reply(dpp::message(event.command.channel_id, embed).set_flags(dpp::m_ephemeral));
@@ -172,7 +163,6 @@ int main() {
             Roblox::procesar_verificacion(event, db);
         }
         else if (event.custom_id.rfind("perfil_modal_", 0) == 0) {
-            // Extraer el ID del usuario objetivo
             std::string target_str = event.custom_id.substr(13);
             dpp::snowflake target_id = std::stoull(target_str);
 
@@ -183,11 +173,7 @@ int main() {
                               + std::to_string(target_id) + "', '" + nombre + "');";
             db.execute(sql);
 
-            std::string descripcion =
-                "La ficha ha sido creada correctamente.\n\n"
-                "Los datos quedan registrados en el sistema de la Fundación.";
-
-            dpp::embed embed = UI::embed_exito("Perfil creado", descripcion);
+            dpp::embed embed = UI::embed_exito("Perfil creado", "La ficha ha sido registrada correctamente.");
             embed.add_field("Miembro", "<@" + std::to_string(target_id) + ">", true);
             embed.add_field("Nombre", nombre, true);
             embed.add_field("Rango", rango, true);
