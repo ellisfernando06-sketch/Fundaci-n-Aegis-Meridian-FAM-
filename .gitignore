@@ -7,3 +7,17 @@ data/
 *.db-shm
 .DS_Store
 npm-debug.log*
+
+# Visual Studio
+.vs/
+
+# CMake y compilaciones
+build/
+build-cpp/
+build_respaldo/
+out/
+CMakeFiles/
+CMakeCache.txt
+
+# Dependencias instaladas localmente
+vcpkg_installed/

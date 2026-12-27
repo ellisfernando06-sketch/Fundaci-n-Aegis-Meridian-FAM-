@@ -13,7 +13,7 @@ namespace Tickets {
 
         dpp::channel canal;
         canal.name = "ticket-" + username;
-        canal.type = dpp::channel_type::CHANNEL_TEXT;
+        canal.set_type(dpp::CHANNEL_TEXT);
         canal.guild_id = guild_id;
         canal.topic = "Ticket de soporte · " + username;
 
@@ -25,11 +25,18 @@ namespace Tickets {
 
             auto canal_creado = std::get<dpp::channel>(cb.value);
 
-            dpp::permission_overwrite overwrite;
-            overwrite.id = user_id;
-            overwrite.type = dpp::overwrite_type::ot_member;
-            overwrite.allow = dpp::p_view_channel | dpp::p_send_messages | dpp::p_read_message_history | dpp::p_attach_files;
-            bot.channel_edit_permissions(canal_creado.id, overwrite);
+            uint64_t permisos = dpp::p_view_channel |
+                                dpp::p_send_messages |
+                                dpp::p_read_message_history |
+                                dpp::p_attach_files;
+
+            bot.channel_edit_permissions(
+                canal_creado.id,
+                user_id,
+                permisos,
+                0,
+                true
+            );
 
             dpp::embed embed = UI::crear_embed_base(
                 "Ticket abierto",

@@ -25,7 +25,7 @@ namespace Canales {
             canal.name = cfg.nombre;
             canal.guild_id = guild_id;
             canal.topic = cfg.topic;
-            canal.type = dpp::channel_type::CHANNEL_TEXT;
+            canal.set_type(dpp::CHANNEL_TEXT);
 
             bot.channel_create(canal);
         }

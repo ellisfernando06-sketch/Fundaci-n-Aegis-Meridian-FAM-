@@ -25,7 +25,7 @@ namespace Contratos {
                 .set_label("Motivo del contrato")
                 .set_id("motivo")
                 .set_type(dpp::cot_text)
-                .set_style(dpp::text_paragraph)
+                .set_text_style(dpp::text_paragraph)
                 .set_min_length(10)
                 .set_max_length(1000)
                 .set_required(true)
