@@ -1,72 +1,61 @@
-# Fundación Aegis-Meridian
+# Fundación Aegis-Meridian Bot
 
-**Custodes Veritatis**
+**Bot de Discord escrito 100% en C++**  
+Usando **D++ (DPP)** + **SQLite3**
 
-Bot de Discord de la Fundación Aegis-Meridian. Contiene y estudia anomalías. Se presenta al público como una ONG científica.
+> Este proyecto no tiene nada de Java ni JavaScript. Es C++ puro (C++20).
 
----
+## Módulos incluidos
 
-## Stack
+- Sistema de **Tickets** (creación de canales + embeds)
+- Gestión de **Roles** + Cuarentena automática
+- Verificación **Roblox** (con formulario)
+- Sistema de **Contratos** (con formulario modal)
+- Gestión de **Canales**
+- **Organigrama** (rangos y colores)
+- **Bienvenida** de nuevos miembros
+- Sistema de **Perfil**
+- Base de datos **SQLite**
 
-- Node.js 20+
-- discord.js v14
-- better-sqlite3
-- dotenv
-
-## Comandos (Fase 1)
+## Comandos disponibles
 
 | Comando | Descripción |
 |---------|-------------|
-| `/perfil` | Crear y verificar ficha · Ver · Editar · Eliminar · Revalidar Roblox |
-| `/config` | Canales · Logs · Sitios · Clases de contención · Reiniciar contadores |
-| `/config_roles` | Analizar · Crear faltantes · Vincular · Sincronizar colores · Exportar |
+| `/perfil` | Gestionar ficha de miembro |
+| `/tickets crear` | Crear un ticket |
+| `/contrato crear` | Crear un contrato (abre formulario) |
+| `/roblox` | Verificar cuenta de Roblox (abre formulario) |
 
-## Variables de entorno (Railway)
+## Requisitos
+
+- **C++20**
+- [DPP / D++](https://dpp.dev/)
+- SQLite3
+- CMake 3.16+
+
+## Compilación
+
+```bash
+mkdir build && cd build
+cmake ..
+make -j$(nproc)
+```
+
+El ejecutable se genera como `aegis_bot`.
+
+## Variables de entorno
+
+Copia `.env.example` a `.env` y completa:
 
 ```
-DISCORD_TOKEN=   # ya configurado
+DISCORD_TOKEN=
 CLIENT_ID=
 GUILD_ID=
-DATABASE_PATH=/data/aegis.db
+DATABASE_PATH=./aegis.db
 ```
 
-## Poner el bot en línea (Railway)
-
-1. Conecta este repositorio a un servicio **Worker** en Railway (no Web).
-2. Variables de entorno:
-   - `DISCORD_TOKEN` (ya está)
-   - `CLIENT_ID` → Application ID del Developer Portal
-   - `GUILD_ID` → ID del servidor de Discord
-   - `DATABASE_PATH` → `/data/aegis.db` (recomendado con volumen)
-3. Añade un **Volume** montado en `/data` para persistir la base SQLite.
-4. Deploy. El `Procfile` y `railway.toml` arrancan `node src/index.js`.
-5. Tras el primer deploy, registra los comandos slash ejecutando una vez:
+## Ejecución
 
 ```bash
-node src/deploy-commands.js
+./aegis_bot
 ```
-
-(Con las mismas variables de entorno, desde Railway one-off o en local.)
-
-## Developer Portal
-
-- OAuth2 → Scopes: `bot` + `applications.commands`
-- Permisos del bot (valor `2550221824`): Manage Roles, Manage Nicknames, View Channels, Send Messages, Embed Links, Read Message History, Use Application Commands
-- Pestaña Bot → **Server Members Intent** activado
-- El rol del bot debe quedar **por encima** de todos los roles de rango que vaya a asignar
-
-## Instalación local
-
-```bash
-npm install
-cp .env.example .env
-# Completar DISCORD_TOKEN, CLIENT_ID, GUILD_ID
-npm run register
-npm start
-```
-
-## Estado del proyecto
-
-- **Fase 0** · Estructura, DB, organigrama, llaves, auditoría, plantillas
-- **Fase 1** · `/config`, `/config_roles`, `/perfil` + verificación Roblox + deploy Railway
-- Fases 2–4 pendientes
